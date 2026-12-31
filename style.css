@@ -6,21 +6,15 @@ body{margin:0;overflow:hidden;position:fixed;inset:0;background:#4b2f78;color:#3
 #ui{position:absolute;inset:auto 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));display:grid;justify-items:center;pointer-events:none}
 #ui>*{pointer-events:auto;width:100%;max-width:440px}
 .card{background:#fff6ef;border-radius:26px;padding:20px;max-height:calc(100dvh - 40px);overflow-y:auto;box-shadow:0 6px 0 #d99a94;-webkit-overflow-scrolling:touch}
-.card h2{margin:0 0 4px;font:400 28px/1.1 "Titan One",Fredoka,sans-serif;text-wrap:balance}
 .card p{margin:0 0 14px}
-label{display:block;font-weight:700;margin:0 0 12px}
-input,textarea{display:block;width:100%;margin-top:4px;font:500 16px/1.4 Fredoka,sans-serif;color:inherit;background:#fff;border:2px solid #ecc9be;border-radius:14px;padding:10px 12px;-webkit-user-select:text;user-select:text}
-textarea{height:112px;resize:none}#fm{height:72px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 button{font:700 19px/1.1 Fredoka,sans-serif;border:0;border-radius:18px;min-height:56px;padding:10px 18px;width:100%;color:#fff;background:#d42c50;box-shadow:0 5px 0 #931a37;cursor:pointer;touch-action:none}
 button:active,button.down{transform:translateY(4px);box-shadow:0 1px 0 #931a37}
 button.alt{background:#fff;color:#3a1d33;box-shadow:0 5px 0 #d8b5ae}
 button.alt:active,button.alt.down{box-shadow:0 1px 0 #d8b5ae}
-button.link{background:none;box-shadow:none;color:#a3213f;min-height:44px;font-size:16px;text-decoration:underline}
 button+button,.two+button{margin-top:12px}.two button+button{margin-top:0}
 :focus-visible{outline:3px solid #ffd76e;outline-offset:3px}
 .keys{display:grid;grid-template-columns:repeat(3,76px);gap:9px;justify-content:center;touch-action:none}.keys button{margin:0!important;min-height:66px;padding:0;display:grid;place-items:center;pointer-events:auto}.keys button:first-child{grid-column:2}.keys button:nth-child(2){grid-column:1}.keys svg{width:32px;height:32px}
-#pv{margin:16px 0 8px;text-align:center}#tr button,#lb button{font-size:16px;min-height:50px;padding:8px;overflow-wrap:anywhere}#lb{margin-top:12px}
 .pad button{min-height:84px;font-size:21px;display:grid;justify-items:center;align-content:center;gap:4px}
 .pad svg{width:30px;height:30px;display:block}
 .hint{color:#fff;font-weight:700;text-align:center;margin:0 0 12px;text-shadow:0 1px 5px #3a1d33cc}
@@ -39,3 +33,4 @@ button+button,.two+button{margin-top:12px}.two button+button{margin-top:0}
 @media(prefers-reduced-motion:reduce){#love,#nt2{animation:none}}
 #mute{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:auto;min-height:44px;margin:0;padding:6px 14px;font-size:14px;border-radius:16px;background:#3a1d33b8;box-shadow:none;z-index:2}#mute:active{transform:none}
 #end{padding-top:44px}
+#inv{display:block;width:auto;min-height:48px;margin:0 auto 14px;font-size:17px}

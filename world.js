@@ -138,12 +138,12 @@ export class World {
     r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(50, 1, .3, 260);
     this.hemi = new T.HemisphereLight(0xffe6d8, 0x7a6a98, 1.95); this.sun = new T.DirectionalLight(0xffcaa0, 2.2);
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 50 }); this.sun.shadow.bias = -.002; this.sun.shadow.normalBias = .03;
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 60 }); this.sun.shadow.bias = -.002; this.sun.shadow.normalBias = .03;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.boy = new Person(false); this.girl = new Person(true); this.scene.add(this.boy.g, this.girl.g);
     this.town = buildTown(); this.scene.add(this.town.g); this.fw = new Fireworks(this.scene);
     this.scene.background = sky([[0, '#1a1246'], [.35, '#4a2a74'], [.62, '#b04f80'], [.8, '#ff9f86'], [1, '#ffd0a0']]); this.scene.fog = new T.Fog(0xc26f8c, 45, 110);
-    this.hearts = []; this.look = new T.Vector3(); this.pos = new T.Vector3(); this.kiss = 0; this.meet = 0; this.t = 0; this.snap = true; this.size();
+    this.hearts = []; this.look = new T.Vector3(); this.pos = new T.Vector3(); this.kiss = 0; this.meet = 0; this.yaw = Math.PI; this.t = 0; this.snap = true; this.size();
   }
   size() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   heart(p, n = 1) {
@@ -178,9 +178,9 @@ export class World {
     } else {
       this.meet = 0;
       for (const [p, s] of [[boy, v.a], [girl, v.b]]) { p.g.position.set(s.x, .06, s.z); turn(p, s.h); p.lean = p.hug = 0; }
-      const side = Math.sin(mine.h) * (mine.w ? 1 : .55); this.side = (this.side || 0) + (side - (this.side || 0)) * ease(1.8);
-      const far = wide ? 7 : 7.8, bob = mine.w ? Math.sin(t * 9) * .05 : Math.sin(t * 1.3) * .04; // walk right behind the shoulder
-      want.set(mine.x - this.side * 3.4, 3.9 + bob, mine.z + far - Math.abs(this.side) * .7); at.set(mine.x + this.side * 2.2, 2.5, mine.z - 5);
+      // chase camera: high up behind you, always looking where you are heading
+      const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), back = wide ? 9 : 8.6, bob = Math.sin(t * 1.3) * .05;
+      want.set(mine.x - fx * back, 7.4 + bob, mine.z - fz * back); at.set(mine.x + fx * 4, 1.7, mine.z + fz * 4);
     }
     girl.g.visible = met || v.showB; boy.g.visible = met || v.showA;
     const c = met ? { x: 0, z: MEET.z } : mine; this.sun.position.set(c.x + 6, 15, c.z + 10); this.sun.target.position.set(c.x, 0, c.z);
@@ -188,10 +188,10 @@ export class World {
     if (!met && (this.pop = (this.pop ?? 3) - dt) < 0) { this.pop = 2.5 + Math.random() * 4; this.fw.burst(mine.x + (Math.random() - .5) * 34, 24 + Math.random() * 12, -40); }
     this.fw.update(dt, 34 * Math.min(1.5, Math.max(.8, cam.aspect * 1.7)));
     boy.update(dt, t, !met && !!v.a.w); girl.update(dt, t + .7, !met && !!v.b.w);
-    this.town.update(dt, t, c, v.kissed ? 2 : v.cheer, met);
+    this.town.update(dt, t, c, this.pos, v.kissed ? 2 : v.cheer, met);
     if (boy.mood === 'cry' && (this.drip = (this.drip || 0) - dt) < 0) { this.drip = .11; this.tears(boy); }
     const lens = met ? 50 : 60; if (Math.abs(cam.fov - lens) > .05) { cam.fov += (lens - cam.fov) * ease(3); cam.updateProjectionMatrix(); }
-    const e = ease(met ? 2.6 : 7); this.pos.lerp(want, e); this.look.lerp(at, e); this.snap = false;
+    const e = ease(met ? 2.6 : 12); this.pos.lerp(want, e); this.look.lerp(at, e); this.snap = false;
     cam.position.copy(this.pos); cam.lookAt(this.look);
     this.hearts = this.hearts.filter(s => { const u = s.userData; u.l += dt; if (u.tear) { u.vy -= dt * 7; s.position.x += u.vx * dt; s.position.y += u.vy * dt; s.position.z += u.vz * dt; if (s.position.y < .1) u.l = 9; } else { s.position.y += dt * .9; s.position.x += Math.sin(u.l * 3) * u.x * dt; } s.scale.setScalar(u.s * Math.min(1, u.l * 5)); s.material.opacity = Math.max(0, 1 - u.l / 2.2); if (u.l < 2.2) return true; this.scene.remove(s); s.material.dispose(); return false; });
     this.r.render(this.scene, cam);

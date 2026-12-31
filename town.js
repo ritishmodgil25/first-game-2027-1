@@ -95,6 +95,7 @@ export function buildTown() {
       h.box(1.1, 1.9, .12, 0x7a3f35, -1.3 * s, .95, s * (d / 2 + .04)).box(1.7, .22, .9, awn, -1.3 * s, 2.15, s * (d / 2 + .4));
       for (let y = 1.4; y < ht - .6; y += 1.9) for (const wx of [-1.3, .4, 1.6]) { if (y < 2 && wx < 0) continue; h.box(1, 1.1, .1, 0xffffff, wx * s, y + .1, s * (d / 2 + .03)); const on = rnd() > .25; h.box(.8, .9, .1, on ? 0xffdf8e : 0x4a3b58, wx * s, y + .1, s * (d / 2 + .06), { mat: on ? glow : lit }); }
     }
+    for (const s of [1, -1]) for (let y = 1.4; y < ht - .6; y += 1.9) for (const wz of [-1, 1]) { const on = rnd() > .4; h.box(.1, 1.1, 1, 0xffffff, s * (w / 2 + .03), y + .1, wz).box(.1, .9, .8, on ? 0xffdf8e : 0x4a3b58, s * (w / 2 + .06), y + .1, wz, { mat: on ? glow : lit }); }
     const o = h.build(); o.position.set(x, 0, z); o.rotation.y = turn; g.add(o); const side = Math.abs(Math.sin(turn)) > .5, W = side ? d : w, D = side ? w : d;
     block(x, z, W + .9, D + .9); houses.push({ o, x, z, w: W / 2, s: 1 });
   };
@@ -161,6 +162,8 @@ export function buildTown() {
     const cap = rnd() > .5; if (cap) city.box(w * .6, h * .16, 2, 0xffffff, x + .4, h * 1.08, z, sk()); if (rnd() > .6) city.box(.14, 3, .14, 0xff8fa3, x + .4, h * (cap ? 1.16 : 1) + 1.5, z, { mat: glow });
   }
   [[3, 14], [2.2, 9], [1.3, 6], [.4, 5]].reduce((y, [w, h], i) => { city.box(w, h, w, i === 3 ? 0xffa6b8 : 0xffffff, 5.5, y + h / 2, -44, { mat: i === 3 ? glow : skins[i % 2 ? 1 : 2] }); return y + h; }, 0);
+  const sky0 = new Bag(); const far = (x, z, a) => sky0.box(4 + rnd() * 3, 7 + rnd() * 13, 4, 0xffffff, x, 5, z, { ...sk(), ry: a });
+  for (let x = -86; x < 100; x += 6) far(x, 95 + rnd() * 3, 0); for (let z = 6; z < 96; z += 6) { far(-87 + rnd() * 2, z, Math.PI / 2); far(99 - rnd() * 2, z, Math.PI / 2); } g.add(sky0.build(false));
   const sky = city.build(false); g.add(sky); const mirror = sky.clone(); mirror.scale.y = -1; mirror.position.y = -1.6; g.add(mirror);
   const water = new T.Mesh(new T.PlaneGeometry(260, 60), new T.MeshBasicMaterial({ color: 0x251f5c, transparent: true, opacity: .62, fog: false })); water.rotation.x = -Math.PI / 2; water.position.set(0, -.8, -33); g.add(water);
   const gl = []; for (let i = 0; i < 420; i++) gl.push((rnd() - .5) * 150, -.7, -6 - rnd() * 36); const shimmer = pts(gl, .5, { color: 0xffc9a0, opacity: .5 });
@@ -185,7 +188,7 @@ export function buildTown() {
   const at = new T.Vector3();
   return {
     g, crowd,
-    update(dt, t, me, cheer, meeting) {
+    update(dt, t, me, cam, cheer, meeting) {
       wheel.rotation.z = t * .16; cabs.forEach((c, i) => { const a = i / 8 * 6.283; c.position.set(Math.cos(a) * 7.6, Math.sin(a) * 7.6, 0); c.rotation.z = -wheel.rotation.z; });
       ducks.forEach((d, i) => { const a = t * .25 - i * .26; d.position.set(28 + Math.cos(a) * 3.6, .08 + Math.sin(t * 3 + i) * .03, 32 + Math.sin(a) * 3.4); d.rotation.y = -a; });
       air.position.set(-12.5 + Math.sin(t * .2) * 1.5, 7 + Math.sin(t * .5) * .8, 39); boats.forEach((o, i) => { o.position.set(((t * (i ? -1.5 : 1.1) + 500 + i * 60) % 150 + 150) % 150 - 75, -.45 + Math.sin(t * 1.4 + i) * .06, i ? -26 : -17); });
@@ -194,7 +197,8 @@ export function buildTown() {
       lan.forEach(([x, y, z, v, o], i) => { V3.set(x + Math.sin(t * .3 + o) * 1.5, wrap(y + t * v, 46) - 1, z); lanterns.setMatrixAt(i, I.compose(V3, Q.setFromEuler(E.set(0, o, Math.sin(t + o) * .1)), ONE)); lanGlow.geometry.attributes.position.setXYZ(i, V3.x, V3.y, V3.z); }); lanterns.instanceMatrix.needsUpdate = lanGlow.geometry.attributes.position.needsUpdate = true;
       pet.forEach(([x, y, z, o], i) => { V3.set(me.x - 12 + wrap(x + t * .7 - me.x, 24), wrap(y - t * .8, 9), me.z - 13 + wrap(z + Math.sin(t + o) * .8 - me.z, 24)); petals.setMatrixAt(i, I.compose(V3, Q.setFromEuler(E.set(t * 1.6 + o, t + o, o)), ONE)); }); petals.instanceMatrix.needsUpdate = true;
       for (const n of people) { const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z); n.g.visible = d < 45 && !meeting; if (n.g.visible) n.update(t, d, 0, me); }
-      for (const h of houses) { const hide = Math.abs(me.x - h.x) < h.w + 2.2 && h.z > me.z && h.z < me.z + 13; h.s += ((hide ? .06 : 1) - h.s) * Math.min(1, dt * 8); h.o.scale.y = h.s; }
+      const vx = cam.x - me.x, vz = cam.z - me.z, vv = vx * vx + vz * vz + .01; // whatever stands between you and the camera ducks
+      for (const h of houses) { const u = ((h.x - me.x) * vx + (h.z - me.z) * vz) / vv, k = Math.max(0, Math.min(1, u)), d = Math.hypot(h.x - me.x - vx * k, h.z - me.z - vz * k), hide = !meeting && u > .08 && u < 1.35 && d < h.w + 1.1; h.s += ((hide ? .06 : 1) - h.s) * Math.min(1, dt * 9); h.o.scale.y = h.s; }
     },
   };
 }
