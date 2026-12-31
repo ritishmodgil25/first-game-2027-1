@@ -49,26 +49,37 @@ function tell(now) {
 /* ---------- sound ---------- */
 const sound = {
   ctx: null, off: false,
-  start() { if (this.off) return; try { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); this.ctx.resume(); } catch {} },
-  note(f, at = 0, len = .5, vol = .08) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len); },
+  start() {
+    if (this.off) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // on iPhone, play even when the silent switch is on
+    try {
+      if (!this.ctx) {
+        const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), lim = c.createDynamicsCompressor(); // louder, without crackling
+        this.out = c.createGain(); this.out.gain.value = 3.2; lim.threshold.value = -12; lim.ratio.value = 8; this.out.connect(lim).connect(c.destination);
+      }
+      if (this.ctx.state !== 'running') this.ctx.resume();
+    } catch {}
+  },
+  note(f, at = 0, len = .5, vol = .08) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len); },
   chime() { [659, 784, 988].forEach((f, i) => this.note(f, i * .09)); },
-  cry() { const c = this.ctx; if (!c) return; for (let i = 0; i < 4; i++) { const o = c.createOscillator(), v = c.createOscillator(), d = c.createGain(), g = c.createGain(), t = c.currentTime + i * .75; o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(330, t + .65); v.frequency.value = 9; d.gain.value = 28; v.connect(d).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.045, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .7); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; o.connect(f).connect(g).connect(c.destination); o.start(t); v.start(t); o.stop(t + .72); v.stop(t + .72); } },
+  cry() { const c = this.ctx; if (!c) return; for (let i = 0; i < 4; i++) { const o = c.createOscillator(), v = c.createOscillator(), d = c.createGain(), g = c.createGain(), t = c.currentTime + i * .75; o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(330, t + .65); v.frequency.value = 9; d.gain.value = 28; v.connect(d).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.045, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .7); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; o.connect(f).connect(g).connect(this.out); o.start(t); v.start(t); o.stop(t + .72); v.stop(t + .72); } },
   sad() { [440, 370].forEach((f, i) => this.note(f, i * .16)); },
   pop() { this.note(880, 0, .12, .05); },
   song() { [523, 659, 784, 1047, 988, 784, 880, 1047, 1319, 1175, 1047, 1568].forEach((f, i) => this.note(f, i * .3, 1.4, .07)); },
   claps(secs) { const c = this.ctx; if (!c) return; const n = c.sampleRate * .05 | 0; this.snapB ??= (() => { const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; return b; })();
-    for (let i = 0; i < secs * 38; i++) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = Math.random() * secs; s.buffer = this.snapB; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 1300; f.Q.value = 1.2; g.gain.value = .1 * (1 - t / secs * .7); s.connect(f).connect(g).connect(c.destination); s.start(c.currentTime + t); } },
+    for (let i = 0; i < secs * 38; i++) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = Math.random() * secs; s.buffer = this.snapB; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 1300; f.Q.value = 1.2; g.gain.value = .1 * (1 - t / secs * .7); s.connect(f).connect(g).connect(this.out); s.start(c.currentTime + t); } },
   // a soft music box for the walk, plus the river and footsteps
   bed() { const c = this.ctx; if (!c || this.bedOn) return; this.bedOn = true;
     const n = c.sampleRate * 4 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let v = 0; for (let i = 0; i < n; i++) { v = v * .985 + (Math.random() * 2 - 1) * .03; d[i] = v * Math.min(1, i / 9000, (n - i) / 9000); }
-    const s = c.createBufferSource(); this.river = c.createGain(); this.river.gain.value = 0; s.buffer = b; s.loop = true; s.connect(this.river).connect(c.destination); s.start(); },
-  tune(now, near, quiet) { const c = this.ctx; if (!c) return; this.bed(); this.river.gain.setTargetAtTime(quiet ? .05 : .06 + near * .4, c.currentTime, .6);
+    const s = c.createBufferSource(); this.river = c.createGain(); this.river.gain.value = 0; s.buffer = b; s.loop = true; s.connect(this.river).connect(this.out); s.start(); },
+  tune(now, near, quiet) { const c = this.ctx; if (!c) return; this.bed(); this.river.gain.setTargetAtTime(quiet ? .03 : .03 + near * .16, c.currentTime, .6);
     if (quiet || now < (this.nextNote || 0)) return; const i = this.beat = ((this.beat ?? -1) + 1) % 32; this.nextNote = now + 330;
-    const chord = [[262, 330, 392, 494], [220, 262, 330, 392], [175, 220, 262, 330], [196, 247, 294, 392]][i >> 3], k = [0, 2, 3, 2, 1, 2, 3, 1][i % 8]; this.note(chord[k] * 2, 0, 1.3, .028); if (i % 8 === 0) this.note(chord[0] / 2, 0, 2.6, .05); },
-  step() { const c = this.ctx; if (!c || !this.snapB) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.snapB; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .22; s.connect(f).connect(g).connect(c.destination); s.start(); },
+    const chord = [[262, 330, 392, 494], [220, 262, 330, 392], [175, 220, 262, 330], [196, 247, 294, 392]][i >> 3], k = [0, 2, 3, 2, 1, 2, 3, 1][i % 8]; this.note(chord[k] * 2, 0, 1.3, .028); if (i % 8 === 0) this.note(chord[0] / 2, 0, 2.6, .05);
+    const song = [659, 0, 784, 0, 988, 0, 880, 784, 659, 0, 0, 523, 659, 0, 0, 0, 698, 0, 659, 0, 523, 0, 587, 659, 587, 0, 0, 494, 587, 0, 0, 0][i]; if (song) this.note(song, 0, .9, .055); },
+  step() { const c = this.ctx; if (!c || !this.snapB) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.snapB; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .22; s.connect(f).connect(g).connect(this.out); s.start(); },
   boom(vol = .16) {
     const c = this.ctx; if (!c) return; const n = c.sampleRate * .7 | 0; this.noise ??= (() => { const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; return b; })();
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 350 + Math.random() * 500; g.gain.value = vol; s.connect(f).connect(g).connect(c.destination); s.start();
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 350 + Math.random() * 500; g.gain.value = vol; s.connect(f).connect(g).connect(this.out); s.start();
   },
 };
 world.fw.onburst = far => sound.boom(far ? .035 : .16);
@@ -254,6 +265,7 @@ function tick(now) {
   overlay(); requestAnimationFrame(tick);
 }
 addEventListener('resize', () => world.size());
+for (const e of ['touchend', 'click']) addEventListener(e, () => { if (mine) sound.start(); }, { passive: true }); // iPhones pause sound after a call or an app switch
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 choose();
