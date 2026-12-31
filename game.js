@@ -1,7 +1,7 @@
 import { World } from './world.js';
 import { START, MEET, EDGE, PLACES, solids } from './town.js';
 import { connect } from './net.js';
-import { BOY, GIRL, QUESTIONS, BEGGING, HAPPY, LOVE_NOTE, ROOM } from './config.js';
+import { BOY, GIRL, QUESTIONS, FLOWERS, LOVE_NOTE, ROOM } from './config.js';
 
 const $ = id => document.getElementById(id);
 const POSES = ['kneel', 'kick', 'stomp'];
@@ -161,7 +161,7 @@ function step(dt, now) {
     pad(); $('inv').hidden = me !== 'a'; put('ph', !net.online() ? 'Connecting…' : me === 'a' ? `${cfg.b} has not joined yet. Have a look around!` : `${cfg.a} is on the way. Have a look around!`);
     return;
   }
-  const A = boy(), B = girl(), Q = cfg.q[A.q], replied = B.ans && B.ans[0] === A.q && B.ans[1] === A.n && A.sent;
+  const A = boy(), B = girl(), Q = cfg.q[A.q].ask, replied = B.ans && B.ans[0] === A.q && B.ans[1] === A.n && A.sent;
   if (now - otherAt > 6000) toast(`Waiting for ${cfg[other.r]} to come back…`, 1200);
 
   // his phone runs the story
@@ -169,23 +169,26 @@ function step(dt, now) {
     if (A.stage === 'walk' && arrived(A) && arrived(B)) { A.stage = 'talk'; A.w = 0; sound.claps(2.5); }
     if (A.stage === 'talk' && replied) {
       const key = A.q + '.' + A.n; if (answeredKey !== key) { answeredKey = key; answeredAt = now; }
-      if (now - answeredAt > (B.ans[2] ? 2600 : 4600)) {
+      if (now - answeredAt > (B.ans[2] ? 3400 : 4600)) {
         A.sent = 0;
         if (B.ans[2]) { if (A.q === cfg.q.length - 1) A.stage = 'river'; else { A.q++; A.n = 0; } } else A.n++;
       }
     }
   }
+  // the flowers come first, once, right after they meet
+  if (A.stage !== 'talk') metAt = 0; else metAt ||= A.q || A.n || A.sent ? now - 99e3 : now;
+  gift = A.stage === 'walk' ? 0 : A.stage === 'river' ? 99 : (now - metAt) / 1000;
   const kissed = A.stage === 'river' && !!A.k && !!B.k;
 
   // panels and speech
-  let sayA = '', sayB = '', moodA = 'smile', moodB = 'smile', pose = '';
+  let sayA = '', sayB = '', moodA = 'smile', moodB = 'smile', pose = '', shy = 0;
   if (A.stage === 'walk') {
     pad(); $('inv').hidden = true; put('ph', arrived(mine) ? `You are at the meeting spot! ${cfg[other.r]} can come any time.` : arrived(other) ? `${cfg[other.r]} is waiting by the river` : 'Explore, then follow the pink light');
   } else if (A.stage === 'talk') {
     halt();
     if (replied) {
       const yes = B.ans[2]; sayB = yes ? 'Yes!' : 'No!'; moodA = yes ? 'happy' : 'cry'; if (!yes) pose = POSES[A.n % 3]; moodB = 'happy';
-      sayA = yes ? (A.q === cfg.q.length - 1 ? HAPPY[HAPPY.length - 1] : HAPPY[A.q % (HAPPY.length - 1)]) : BEGGING[A.n % BEGGING.length];
+      const say = cfg.q[A.q]; sayA = yes ? say.yes : say.no[A.n % say.no.length]; if (yes) { moodB = 'shy'; shy = 1; }
       note(yes ? '' : me === 'a' ? 'Look what she did to you!' : 'Oh no, look what you did!');
     } else if (A.sent) {
       if (A.n) { moodA = 'sad'; pose = 'kneel'; }
@@ -195,6 +198,7 @@ function step(dt, now) {
         const reply = v => () => { sound.start(); mine.ans = [A.q, A.n, v]; };
         $('yes').onclick = reply(1); $('no').onclick = reply(0);
       });
+    } else if (gift < 4.6) { note(''); if (gift > .4 && gift < 4.2) sayA = FLOWERS; if (gift > 2) moodA = moodB = 'happy';
     } else if (me === 'a') {
       show('ask' + A.q + '.' + A.n, `<div class="card"><p id="aq"></p><button id="ask">Ask her</button></div>`, () => { put('aq', Q); $('ask').onclick = () => { sound.start(); mine.sent = 1; }; });
       $('aq').style.cssText = 'font-size:20px;font-weight:700;text-align:center';
@@ -207,26 +211,27 @@ function step(dt, now) {
   } else {
     if (!kissedAt) { kissedAt = now; sound.song(); sound.claps(7); }
     moodA = moodB = 'kiss';
-    if (now - kissedAt > 7000 && me === 'a') show('again', `<button class="alt" id="ag">Play again</button>`, () => { $('ag').onclick = () => { mine = fresh('a', epoch()); other = fresh('b', mine.e); view.a = spot('a'); view.b = spot('b'); world.snap = true; kissedAt = 0; answeredKey = ''; world.yaw = mine.h; }; });
+    if (now - kissedAt > 11000 && me === 'a') show('again', `<button class="alt" id="ag">Play again</button>`, () => { $('ag').onclick = () => { mine = fresh('a', epoch()); other = fresh('b', mine.e); view.a = spot('a'); view.b = spot('b'); world.snap = true; kissedAt = 0; answeredKey = ''; world.yaw = mine.h; }; });
     else if (panel !== 'again') note('');
   }
   if (!kissed && me === 'b') kissedAt = 0;
   const showLove = kissedAt && now - kissedAt > 1700;
-  if ($('end').hidden === !!showLove) { $('end').hidden = !showLove; $('nm').textContent = cfg.b; $('nt2').textContent = cfg.m || ''; }
+  if ($('end').hidden === !!showLove) { $('end').hidden = !showLove; $('nm').textContent = cfg.b; $('nt2').textContent = cfg.m; }
 
   // little reactions, once per change
   const beat = [A.stage, A.q, A.n, A.sent, replied ? B.ans[2] : '-'].join();
   if (beat !== prev) {
     prev = beat;
-    if (replied) { if (B.ans[2]) { sound.chime(); sound.claps(2.2); world.boy.hop = 1.1; world.girl.hop = .7; world.heart(world.headOf(world.boy, .6), 5); world.heart(world.headOf(world.girl, .6), 5); } else { sound.sad(); sound.cry(); } }
+    if (replied) { if (B.ans[2]) { sound.chime(); sound.claps(2.2); world.boy.hop = 1.1; world.heart(world.headOf(world.boy, .6), 5); world.heart(world.headOf(world.girl, .6), 5); } else { sound.sad(); sound.cry(); } }
     else if (A.sent) sound.pop();
   }
-  world.boy.mood = moodA; world.girl.mood = moodB; world.boy.pose = pose; cheer = replied && B.ans[2] ? 1 : 0; bubble.a = sayA; bubble.b = sayB;
+  world.boy.mood = moodA; world.girl.mood = moodB; world.boy.pose = pose; world.girl.shyTo = shy; cheer = replied && B.ans[2] ? 1 : 0; bubble.a = sayA; bubble.b = sayB;
 
   // smooth the other player between messages
   const o = view[other.r], q = 1 - Math.exp(-dt * 9), lead = other.w ? Math.min(.35, (now - otherAt) / 1000) * SPEED : 0, tx = other.x + Math.sin(other.h) * lead, tz = other.z + Math.cos(other.h) * lead;
   const jump = Math.hypot(tx - o.x, tz - o.z) > 9; o.x += (tx - o.x) * (jump ? 1 : q); o.z += (tz - o.z) * (jump ? 1 : q); o.h = other.h; o.w = other.w;
 }
+let gift = 0, metAt = 0;
 let cheer = 0, place = '';
 function townMap() {
   const walking = !other || boy().stage === 'walk'; $('map').hidden = !walking; if (!walking) return;
@@ -235,8 +240,16 @@ function townMap() {
   if (here !== place) put('far', place = here);
 }
 
+world.blimp.write(cfg.b, cfg.m);
 const sizes = { a: '', b: '' };
 function overlay() {
+  const s = world.speaker, n = $('bn'), hd = s && s.n.g.position; let on = false; // a passer-by talking to her
+  if (s && hd.distanceTo(world.pos) < 26) {
+    if (n.textContent !== s.line) { n.textContent = s.line; sound.pop(); }
+    const [x, y, ok] = world.toScreen(hd.clone().setY(hd.y + 3.2)); on = ok && x > -30 && x < innerWidth + 30 && y > 0 && y < innerHeight;
+    if (on) { n.hidden = false; const w = n.offsetWidth, l = Math.max(10, Math.min(innerWidth - w - 10, x - w / 2)); n.style.transform = `translate(${l}px,${Math.max(112, y - n.offsetHeight - 12)}px)`; n.style.setProperty('--tail', Math.max(24, Math.min(w - 24, x - l)) + 'px'); }
+  }
+  n.hidden = !on;
   for (const k of ['a', 'b']) {
     const who = k === 'a' ? world.boy : world.girl, tag = $('n' + k), b = $('b' + k), river = boy()?.stage === 'river';
     const [x, y, ok] = world.toScreen(world.headOf(who, 1.12));
@@ -261,7 +274,7 @@ function tick(now) {
   step(dt, now); tell(now);
   // behind the start screen, show both of them by the river
   if (!mine) world.frame(dt, { me: 'a', ...view, stage: 'talk', cheer: 0 });
-  else world.frame(dt, { me, ...view, stage: other ? boy().stage : 'walk', kissed: !!kissedAt, cheer, showA: me === 'a' || !!other, showB: me === 'b' || !!other });
+  else world.frame(dt, { me, ...view, stage: other ? boy().stage : 'walk', kissed: !!kissedAt, cheer, gift, showA: me === 'a' || !!other, showB: me === 'b' || !!other });
   overlay(); requestAnimationFrame(tick);
 }
 addEventListener('resize', () => world.size());

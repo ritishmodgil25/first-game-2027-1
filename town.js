@@ -3,8 +3,9 @@
 import * as T from './lib/three.module.min.js';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 import { canvasTex, glowTex, faceTex, rnd, pick } from './paint.js';
+import { COMPLIMENTS } from './config.js';
 
-export const MEET = { x: 0, z: 1.2, r: 3.4 };           // the heart by the river, under the skyscrapers
+export const MEET = { x: 0, z: 1.2, r: 4.2 };           // the heart by the river, under the skyscrapers
 export const START = { a: { x: 54, z: 9 }, b: { x: 0, z: 58 } }; // the two ends of the L-shaped road
 export const EDGE = { x0: -49, x1: 61, z0: -1.7, z1: 68 };
 export const PLACES = [
@@ -17,7 +18,8 @@ const block = (x, z, w, d) => solids.push([x - w / 2, z - d / 2, x + w / 2, z + 
 /* ---------- merging ---------- */
 const cube = new T.BoxGeometry(1, 1, 1).toNonIndexed(), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), C = new T.Color();
 export const lit = new T.MeshLambertMaterial({ vertexColors: true }), glow = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
-class Bag {
+const SIZE = new T.Vector3();
+export class Bag {
   constructor() { this.m = new Map(); }
   geo(g, c, x, y, z, { s = [1, 1, 1], ry = 0, rz = 0, mat = lit } = {}) {
     if (g.index) g = g.toNonIndexed();
@@ -56,13 +58,13 @@ export class Neighbour {
     this.l = arm(-1); this.r = arm(1); this.x = x; this.z = z; this.path = path; this.o = rnd() * 6; this.clap = 0; g.position.set(x, .05, z);
   }
   // near: distance to the player; cheer: 0 quiet, 1 clapping, 2 clapping and jumping
-  update(t, near, cheer, look) {
+  update(t, near, cheer, look, dt = 0) {
     const g = this.g, q = t + this.o; let y = .05;
     if (cheer) {
       const c = Math.abs(Math.sin(q * 11)); for (const [a, s] of [[this.l, 1], [this.r, -1]]) a.rotation.set(-1.45, 0, s * (.12 + c * .42));
       if (cheer > 1) y += Math.abs(Math.sin(q * 6)) * .3; g.rotation.y = Math.atan2(look.x - g.position.x, look.z - g.position.z);
     } else if (this.path && near > 2.4) {
-      const [ax, len] = this.path, u = Math.sin(q * .9 / len * 2.2), v = Math.cos(q * .9 / len * 2.2); g.position[ax] = this[ax] + u * len; g.rotation.y = ax === 'x' ? Math.sign(v) * Math.PI / 2 : v > 0 ? 0 : Math.PI;
+      const [ax, len] = this.path, a = ((this.clock = (this.clock ?? this.o * 3) + dt) * 2) / len, u = Math.sin(a), v = Math.cos(a); g.position[ax] = this[ax] + u * len; g.rotation.y = ax === 'x' ? Math.sign(v) * Math.PI / 2 : v > 0 ? 0 : Math.PI;
       this.l.rotation.set(Math.sin(q * 7) * .6, 0, 0); this.r.rotation.set(-Math.sin(q * 7) * .6, 0, 0); y += Math.abs(Math.sin(q * 7)) * .05;
     } else {
       this.l.rotation.set(0, 0, -.06); near < 5 ? this.r.rotation.set(0, 0, 2.6 + Math.sin(q * 9) * .3) : this.r.rotation.set(0, 0, .06); // waves when you come close
@@ -183,20 +185,30 @@ export function buildTown() {
   // people
   const people = [], crowd = [], put = (n, list) => { list.push(n); g.add(n.g); };
   for (const s of [-1, 1]) for (const [x, z] of [[2.2, -1.7], [3.2, -1.2], [4.1, -.4], [3.1, .7], [5, .5], [4.4, 1.9], [5.9, 1.6], [5.3, -1.5]]) put(new Neighbour(s * x, z), crowd);
-  for (const [x, z, p] of [[-29, 29], [-22.5, 28], [-33, 28.4], [-17, 28], [25, 17], [28, 17.2], [21, 24], [35, 40.5], [-32, 47.5], [-19, 46.8], [20, 4, ['x', 12]], [-24, 3.4, ['x', 14]], [40, 60.8, ['x', 11]], [-1.4, 36, ['z', 14]], [55, 34, ['z', 16]], [-44.8, 34, ['z', 15]], [-20, 8, ['x', 13]]]) put(new Neighbour(x, z, p), people);
+  for (const [x, z, p] of [[-29, 29], [-22.5, 28], [-33, 28.4], [-17, 28], [25, 17], [28, 17.2], [21, 24], [35, 40.5], [-32, 47.5], [-19, 46.8], [20, 4, ['x', 12]], [-24, 3.4, ['x', 14]], [40, 60.8, ['x', 11]], [-1.4, 36, ['z', 14]], [55, 34, ['z', 16]], [-44.8, 34, ['z', 15]], [-20, 8, ['x', 13]], [3.1, 50.5], [-3.2, 43], [3.2, 34.5], [-3.2, 25.5], [3.2, 17.5]]) put(new Neighbour(x, z, p), people);
 
   const at = new T.Vector3();
   return {
     g, crowd,
-    update(dt, t, me, cam, cheer, meeting) {
+    // someone near her pays her a compliment, one person at a time
+    talk(dt, t, her) {
+      if (!her) return this.now = null;
+      const far = n => Math.hypot(n.g.position.x - her.x, n.g.position.z - her.z);
+      if (this.now) { if (t < this.now.until && far(this.now.n) < 9) return this.now; this.now = null; this.rest = t + .7; }
+      if (t < (this.rest || 0)) return null;
+      let best = null, bd = 5.2; for (const n of [...people, ...crowd]) { const d = far(n); if (d < bd && t > (n.quiet || 0)) { best = n; bd = d; } }
+      if (best) { best.quiet = t + 16; this.now = { n: best, until: t + 3.8, line: COMPLIMENTS[this.count = ((this.count ?? -1) + 1) % COMPLIMENTS.length], her }; }
+      return this.now;
+    },
+    update(dt, t, me, cam, cheer, meeting, speaker) {
       wheel.rotation.z = t * .16; cabs.forEach((c, i) => { const a = i / 8 * 6.283; c.position.set(Math.cos(a) * 7.6, Math.sin(a) * 7.6, 0); c.rotation.z = -wheel.rotation.z; });
       ducks.forEach((d, i) => { const a = t * .25 - i * .26; d.position.set(28 + Math.cos(a) * 3.6, .08 + Math.sin(t * 3 + i) * .03, 32 + Math.sin(a) * 3.4); d.rotation.y = -a; });
       air.position.set(-12.5 + Math.sin(t * .2) * 1.5, 7 + Math.sin(t * .5) * .8, 39); boats.forEach((o, i) => { o.position.set(((t * (i ? -1.5 : 1.1) + 500 + i * 60) % 150 + 150) % 150 - 75, -.45 + Math.sin(t * 1.4 + i) * .06, i ? -26 : -17); });
       heart.scale.setScalar(1.7 + Math.sin(t * 4) * .1); beam.visible = !meeting; beam.material.opacity = .5 + Math.sin(t * 2.5) * .12; shimmer.material.opacity = .4 + Math.sin(t * 2) * .15;
       at.set(MEET.x, 0, MEET.z); crowd.forEach(n => n.update(t, 9, cheer, at));
       lan.forEach(([x, y, z, v, o], i) => { V3.set(x + Math.sin(t * .3 + o) * 1.5, wrap(y + t * v, 46) - 1, z); lanterns.setMatrixAt(i, I.compose(V3, Q.setFromEuler(E.set(0, o, Math.sin(t + o) * .1)), ONE)); lanGlow.geometry.attributes.position.setXYZ(i, V3.x, V3.y, V3.z); }); lanterns.instanceMatrix.needsUpdate = lanGlow.geometry.attributes.position.needsUpdate = true;
-      pet.forEach(([x, y, z, o], i) => { V3.set(me.x - 12 + wrap(x + t * .7 - me.x, 24), wrap(y - t * .8, 9), me.z - 13 + wrap(z + Math.sin(t + o) * .8 - me.z, 24)); petals.setMatrixAt(i, I.compose(V3, Q.setFromEuler(E.set(t * 1.6 + o, t + o, o)), ONE)); }); petals.instanceMatrix.needsUpdate = true;
-      for (const n of people) { const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z); n.g.visible = d < 45 && !meeting; if (n.g.visible) n.update(t, d, 0, me); }
+      pet.forEach(([x, y, z, o], i) => { V3.set(me.x - 12 + wrap(x + t * .7 - me.x, 24), wrap(y - t * .8, 9), me.z - 13 + wrap(z + Math.sin(t + o) * .8 - me.z, 24)); petals.setMatrixAt(i, I.compose(V3, Q.setFromEuler(E.set(t * 1.6 + o, t + o, o)), SIZE.setScalar(Math.min(1, Math.max(0, V3.distanceTo(cam) / 3 - .8))))); }); petals.instanceMatrix.needsUpdate = true;
+      for (const n of people) { const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z); n.g.visible = d < 45 && !meeting; if (n.g.visible) n === speaker ? n.update(t, 1, 0, this.now.her, dt) : n.update(t, d, 0, me, dt); }
       const vx = cam.x - me.x, vz = cam.z - me.z, vv = vx * vx + vz * vz + .01; // whatever stands between you and the camera ducks
       for (const h of houses) { const u = ((h.x - me.x) * vx + (h.z - me.z) * vz) / vv, k = Math.max(0, Math.min(1, u)), d = Math.hypot(h.x - me.x - vx * k, h.z - me.z - vz * k), hide = !meeting && u > .08 && u < 1.35 && d < h.w + 1.1; h.s += ((hide ? .06 : 1) - h.s) * Math.min(1, dt * 9); h.o.scale.y = h.s; }
     },

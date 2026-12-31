@@ -3,6 +3,7 @@ import * as T from './lib/three.module.min.js';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 import { canvasTex, glowTex, faceTex } from './paint.js';
 import { buildTown, MEET } from './town.js';
+import { bouquet, Blimp } from './props.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mats = {};
@@ -24,6 +25,8 @@ function kissTex() {
     }
   });
 }
+const reachTo = (x, y, z) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(x, y, z).normalize());
+const HIDE_L = reachTo(.4, .5, .62), HIDE_R = reachTo(-.4, .5, .62);
 export class Person {
   constructor(girl) {
     this.girl = girl; this.g = new T.Group(); this.body = new T.Group(); this.g.add(this.body);
@@ -41,7 +44,7 @@ export class Person {
     for (const a of [this.armL, this.armR]) soft(a, .38, girl ? .28 : .4, .42, .07, top, 0, girl ? -.12 : -.18, 0);
     const h = this.head = new T.Group(); h.position.y = 1.66; b.add(h);
     soft(h, .92, .86, .82, .2, skin, 0, .45, 0);
-    this.faces = Object.fromEntries(['smile', 'blink', 'happy', 'kiss', 'sad', 'cry'].map(k => [k, faceTex(k, girl)]));
+    this.faces = Object.fromEntries(['smile', 'blink', 'happy', 'kiss', 'sad', 'cry', 'shy'].map(k => [k, faceTex(k, girl)]));
     this.face = new T.Mesh(new T.PlaneGeometry(.8, .8), new T.MeshBasicMaterial({ map: this.faces.smile, transparent: true }));
     this.face.position.set(0, .42, .416); h.add(this.face);
     soft(h, 1.0, .34, .92, .13, hair, 0, .84, -.02);
@@ -56,19 +59,21 @@ export class Person {
       for (const [x, w, r] of [[-.3, .34, .25], [0, .36, -.1], [.3, .34, -.3]]) soft(h, w, .26, .2, .07, hair, x, .84, .4).rotation.z = r;
       soft(h, .5, .2, .6, .08, hair, .06, 1.03, .04).rotation.z = .12;
     }
-    this.mood = 'smile'; this.phase = 0; this.swing = 0; this.lean = 0; this.hug = 0; this.hop = 0; this.next = 2; this.pose = ''; this.low = 0;
+    this.mood = 'smile'; this.phase = 0; this.swing = 0; this.lean = 0; this.hug = 0; this.hop = 0; this.next = 2; this.pose = ''; this.low = 0; this.shy = this.shyTo = 0; this.carry = 0; this.offer = 0; this.reach = 0; this.hold = 0;
   }
   update(dt, t, walking) {
     this.swing += ((walking ? 1 : 0) - this.swing) * Math.min(1, dt * 10);
     this.phase += dt * 9;
     const s = Math.sin(this.phase) * .75 * this.swing;
-    this.legL.rotation.x = s; this.legR.rotation.x = -s;
+    this.legL.rotation.x = s; this.legR.rotation.x = -s; this.armL.rotation.y = this.armR.rotation.y = 0;
     this.armL.rotation.x = -s - this.hug * 1.25; this.armR.rotation.x = s - this.hug * 1.25;
     const idle = Math.sin(t * 2.2 + (this.girl ? 1 : 0)) * .04;
     this.armL.rotation.z = -.05 - idle; this.armR.rotation.z = .05 + idle;
     this.hop = Math.max(0, this.hop - dt);
     this.body.position.y = Math.abs(Math.sin(this.phase)) * .07 * this.swing + Math.abs(Math.sin(this.hop * 9)) * .28 * Math.min(1, this.hop * 2);
     this.body.rotation.x = this.lean; this.head.rotation.z = idle * .8;
+    const mix = (a, to, k) => { a.rotation.x += (to - a.rotation.x) * k; };
+    mix(this.armR, -1 + s * .12, this.carry); mix(this.armR, -1.5, this.offer); mix(this.armL, -.55, this.hold); mix(this.armL, -1.25, this.reach); mix(this.armR, -1.25, this.reach);
     // begging on his knees, kicking on the floor, or stomping like a kid
     const down = this.pose === 'kneel' || this.pose === 'kick'; this.low += ((down ? 1 : 0) - this.low) * Math.min(1, dt * 9);
     this.body.position.y -= this.low * .6;
@@ -82,6 +87,12 @@ export class Person {
       const q = Math.sin(t * 14); this.legL.rotation.x = -Math.max(0, q) * 1.1; this.legR.rotation.x = -Math.max(0, -q) * 1.1; this.body.position.y += Math.abs(q) * .1;
       this.armL.rotation.set(q * .5, 0, -.35); this.armR.rotation.set(-q * .5, 0, .35); this.head.rotation.z = Math.sin(t * 9) * .2;
     }
+    // blushing: both hands up over her cheeks, swaying a little
+    this.shy += (this.shyTo - this.shy) * Math.min(1, dt * 7);
+    if (this.shy > .01) {
+      this.armL.quaternion.slerp(HIDE_L, this.shy); this.armR.quaternion.slerp(HIDE_R, this.shy);
+      this.body.rotation.z = Math.sin(t * 4.5) * .07 * this.shy; this.head.rotation.x = .16 * this.shy; this.head.rotation.z += Math.sin(t * 4.5 + .6) * .08 * this.shy;
+    } else this.body.rotation.z = this.head.rotation.x = 0;
     if (t > this.next) this.next = t + 2.5 + Math.random() * 3;
     const k = this.mood === 'smile' && this.next - t < .13 ? 'blink' : this.mood;
     if (this.face.material.map !== this.faces[k]) this.face.material.map = this.faces[k];
@@ -141,7 +152,7 @@ export class World {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 60 }); this.sun.shadow.bias = -.002; this.sun.shadow.normalBias = .03;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.boy = new Person(false); this.girl = new Person(true); this.scene.add(this.boy.g, this.girl.g);
-    this.town = buildTown(); this.scene.add(this.town.g); this.fw = new Fireworks(this.scene);
+    this.town = buildTown(); this.scene.add(this.town.g); this.fw = new Fireworks(this.scene); this.flowers = bouquet(); this.blimp = new Blimp(); this.scene.add(this.flowers, this.blimp.g);
     this.scene.background = sky([[0, '#1a1246'], [.35, '#4a2a74'], [.62, '#b04f80'], [.8, '#ff9f86'], [1, '#ffd0a0']]); this.scene.fog = new T.Fog(0xc26f8c, 45, 110);
     this.hearts = []; this.look = new T.Vector3(); this.pos = new T.Vector3(); this.kiss = 0; this.meet = 0; this.yaw = Math.PI; this.t = 0; this.snap = true; this.size();
   }
@@ -161,6 +172,13 @@ export class World {
   }
   headOf(who, dy = 1.35) { return who.head.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, dy, 0)); }
   toScreen(v) { v.project(this.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; }
+  // he carries the bouquet, holds it out when they meet, and then it is hers
+  gift(dt, v, met) {
+    const { boy, girl, flowers: f } = this, s = met ? v.gift ?? 99 : -1, near = (o, k, to) => { o[k] += (to - o[k]) * Math.min(1, dt * 7); };
+    near(boy, 'carry', s < 1.7 ? 1 : 0); near(boy, 'offer', s > .3 && s < 2.4 ? 1 : 0); near(girl, 'reach', s > 1.2 && s < 2.9 ? 1 : 0); near(girl, 'hold', s >= 2.2 ? 1 : 0);
+    const his = boy.armR.localToWorld(new T.Vector3(0, -.86, .1)), hers = girl.body.localToWorld(new T.Vector3(-.62, .9, .5)), k = Math.max(0, Math.min(1, (s - 1.7) / .9)), q = k * k * (3 - 2 * k);
+    f.position.lerpVectors(his, hers, q); f.position.y += Math.sin(q * Math.PI) * .35 + .12; f.rotation.set(.18, boy.g.rotation.y * (1 - q) + girl.g.rotation.y * q, .12 * q); f.visible = k >= 1 ? girl.g.visible : boy.g.visible;
+  }
   // v: { me, a:{x,z,h,w}, b:{x,z,h,w}, stage, kissed, cheer }  h = heading in radians, w = walking
   frame(dt, v) {
     this.t += dt; const { boy, girl, cam } = this, t = this.t, ease = k => this.snap ? 1 : 1 - Math.exp(-dt * k);
@@ -188,11 +206,14 @@ export class World {
     if (!met && (this.pop = (this.pop ?? 3) - dt) < 0) { this.pop = 2.5 + Math.random() * 4; this.fw.burst(mine.x + (Math.random() - .5) * 34, 24 + Math.random() * 12, -40); }
     this.fw.update(dt, 34 * Math.min(1.5, Math.max(.8, cam.aspect * 1.7)));
     boy.update(dt, t, !met && !!v.a.w); girl.update(dt, t + .7, !met && !!v.b.w);
-    this.town.update(dt, t, c, this.pos, v.kissed ? 2 : v.cheer, met);
+    boy.g.updateMatrixWorld(); girl.g.updateMatrixWorld(); this.gift(dt, v, met);
+    this.speaker = this.town.talk(dt, t, met || !v.showB ? null : v.b);
+    this.town.update(dt, t, c, this.pos, v.kissed ? 2 : v.cheer, met, this.speaker?.n);
     if (boy.mood === 'cry' && (this.drip = (this.drip || 0) - dt) < 0) { this.drip = .11; this.tears(boy); }
     const lens = met ? 50 : 60; if (Math.abs(cam.fov - lens) > .05) { cam.fov += (lens - cam.fov) * ease(3); cam.updateProjectionMatrix(); }
     const e = ease(met ? 2.6 : 12); this.pos.lerp(want, e); this.look.lerp(at, e); this.snap = false;
     cam.position.copy(this.pos); cam.lookAt(this.look);
+    this.blimp.update(dt, v.kissed && this.kiss > .55, cam, this.pos, this.look);
     this.hearts = this.hearts.filter(s => { const u = s.userData; u.l += dt; if (u.tear) { u.vy -= dt * 7; s.position.x += u.vx * dt; s.position.y += u.vy * dt; s.position.z += u.vz * dt; if (s.position.y < .1) u.l = 9; } else { s.position.y += dt * .9; s.position.x += Math.sin(u.l * 3) * u.x * dt; } s.scale.setScalar(u.s * Math.min(1, u.l * 5)); s.material.opacity = Math.max(0, 1 - u.l / 2.2); if (u.l < 2.2) return true; this.scene.remove(s); s.material.dispose(); return false; });
     this.r.render(this.scene, cam);
   }

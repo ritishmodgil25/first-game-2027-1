@@ -24,14 +24,8 @@ button+button,.two+button{margin-top:12px}.two button+button{margin-top:0}
 .bub{position:absolute;left:0;top:0;width:max-content;max-width:min(270px,72vw);background:#fff;border-radius:22px;padding:11px 17px;font-weight:700;font-size:20px;line-height:1.2;overflow-wrap:anywhere;text-wrap:balance;filter:drop-shadow(0 4px 0 #0002)}
 .bub::after{content:"";position:absolute;left:var(--tail,50%);bottom:-11px;margin-left:-11px;border:11px solid transparent;border-bottom:0;border-top-color:#fff}
 .tag{position:absolute;left:0;top:0;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 4px #2a1024,0 0 2px #2a1024;white-space:nowrap}
-#end{position:absolute;left:0;right:0;top:calc(3vh + env(safe-area-inset-top));padding:0 18px;text-align:center;color:#fff;pointer-events:none}
-#love{margin:0;font:400 clamp(42px,12.5vw,88px)/1.05 "Titan One",Fredoka,sans-serif;-webkit-text-stroke:.16em #d42c50;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #8f1836);animation:pop 1.1s cubic-bezier(.2,1.6,.4,1) both}
-#love span{display:block;overflow-wrap:anywhere}
-#nt2{margin:14px auto 0;max-width:420px;font-weight:700;font-size:21px;line-height:1.3;text-wrap:balance;text-shadow:0 1px 3px #1b0d3d,0 0 14px #1b0d3d,0 0 14px #1b0d3d;animation:rise 1.2s 1.4s both}
-@keyframes rise{from{opacity:0;transform:translateY(16px)}}
-@keyframes pop{from{scale:.3;opacity:0}}
-@media(prefers-reduced-motion:reduce){#love,#nt2{animation:none}}
+#end{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #mute{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:auto;min-height:44px;margin:0;padding:6px 14px;font-size:14px;border-radius:16px;background:#3a1d33b8;box-shadow:none;z-index:2}#mute:active{transform:none}
-#end{padding-top:44px}
 #inv{display:block;width:auto;min-height:48px;margin:0 auto 14px;font-size:17px}
 #pick button{min-height:76px;font-size:19px;overflow-wrap:anywhere}#pick [data-r=b]{background:#c93372;box-shadow:0 5px 0 #8a1c4b}#pick [data-r=a]{background:#28406b;box-shadow:0 5px 0 #162745}.card h2{margin:0 0 6px;font:400 28px/1.1 "Titan One",Fredoka,sans-serif}
+#bn{font-size:17px;max-width:min(230px,62vw);padding:9px 14px;border-radius:18px}
