@@ -2,8 +2,7 @@
 
 A tiny live game for two phones. Both people are real players.
 
-- The plain website address opens the girl's character.
-- The same address with `#ritish` at the end opens the boy's.
+Both people open the same website address and pick their character on the start screen.
 
 To change names, questions or the love note, edit [`config.js`](config.js).
 

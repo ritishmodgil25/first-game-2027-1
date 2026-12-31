@@ -24,7 +24,5 @@ export const HAPPY = ['Yay! Best answer ever.', 'I knew it!', 'My heart just did
 // Under the fireworks, below "I love you".
 export const LOVE_NOTE = 'I wish to be your first kiss of the year, this year and for many more years to come.';
 
-// The plain website address opens the girl's character. Adding # and this word opens the boy's.
-export const BOY_LINK = 'ritish';
 // The channel both phones meet on.
 export const ROOM = 'k7q2mz9x4vtd-2027';

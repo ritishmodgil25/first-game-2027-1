@@ -71,7 +71,19 @@ class Relay {
   }
 }
 
+// Inside a Claude preview page outside connections are blocked, so use its own live room instead.
+function previewRoom(onState) {
+  let live = null;
+  window.claude.use('room').then(room => {
+    if (!room) return;
+    live = room;
+    room.onPeers(({ peers }) => { for (const p of peers) if (!p.sameTab && p.presence.s && typeof p.presence.s === 'object') onState(p.presence.s); }, () => { live = null; });
+  }).catch(() => {});
+  return { send: s => { live?.presence({ s }).catch(() => {}); }, online: () => !!live && live.connected() };
+}
+
 export function connect(room, onState) {
+  if (window.claude?.use) return previewRoom(onState);
   const topic = 'l-road-27/' + room;
   const handle = text => {
     if (text.length > 1000) return;

@@ -1,13 +1,13 @@
 import { World } from './world.js';
 import { START, MEET, EDGE, PLACES, solids } from './town.js';
 import { connect } from './net.js';
-import { BOY, GIRL, QUESTIONS, BEGGING, HAPPY, LOVE_NOTE, BOY_LINK, ROOM } from './config.js';
+import { BOY, GIRL, QUESTIONS, BEGGING, HAPPY, LOVE_NOTE, ROOM } from './config.js';
 
 const $ = id => document.getElementById(id);
 const POSES = ['kneel', 'kick', 'stomp'];
 const SPEED = 6.6; // steps a second
 
-const me = location.hash.slice(1).toLowerCase() === BOY_LINK ? 'a' : 'b'; // a is the boy, b is the girl
+let me = null; // chosen on the start screen: a is the boy, b is the girl
 const cfg = { a: BOY, b: GIRL, q: QUESTIONS, m: LOVE_NOTE };
 const myId = Math.random().toString(36).slice(2, 10);
 let net = null;
@@ -29,6 +29,7 @@ function readState(m) { // whatever arrives is untrusted: keep only what fits
   return s;
 }
 function hear(m) {
+  if (!me) { if (m.r === 'a' || m.r === 'b') seen[m.r] = performance.now(); return; }
   if (m.r === me) { if (m.c && m.c !== myId) toast(`${cfg[me]} is also open on another phone or tab. Close one of them.`); return; }
   const s = readState(m); if (!s) return;
   const stamp = Number(m.t) || 0; if (stamp <= otherStamp && otherStamp - stamp < 60000) return; // late copy from a slower relay
@@ -40,7 +41,7 @@ function hear(m) {
 }
 let lastSend = 0, lastText = '';
 function tell(now) {
-  if (!net) return;
+  if (!net || !mine) return;
   const text = JSON.stringify(mine), gap = now - lastSend;
   if ((text !== lastText && gap > 90) || gap > 1000) { lastSend = now; lastText = text; net.send({ ...mine, c: myId, x: +mine.x.toFixed(2), z: +mine.z.toFixed(2), h: +mine.h.toFixed(2), t: Date.now() }); }
 }
@@ -79,6 +80,15 @@ const put = (id, text) => { const e = $(id); if (e && e.textContent !== text) e.
 let toastT = 0;
 function toast(s, ms = 2600) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, ms); }
 
+const seen = { a: -1e9, b: -1e9 }; // who is already playing, for the start screen
+function choose() {
+  net = connect(ROOM, hear);
+  show('choose', `<div class="card"><h2>Who are you?</h2><p id="who"></p><div class="two pad" id="pick"><button data-r="b"></button><button data-r="a"></button></div></div>`, ui => {
+    for (const b of ui.querySelectorAll('[data-r]')) { b.textContent = `Play as ${cfg[b.dataset.r]}`; b.onclick = () => { me = b.dataset.r; sound.start(); join(); }; }
+    const say = () => { if (me) return clearInterval(timer); const on = ['a', 'b'].filter(k => performance.now() - seen[k] < 4000).map(k => cfg[k]); put('who', on.length > 1 ? `${on.join(' and ')} are already playing.` : on.length ? `${on[0]} is already in the town, waiting.` : 'Pick your character to walk into the town.'); };
+    const timer = setInterval(say, 400); say();
+  });
+}
 function join() {
   mine = fresh(me);
   $('na').textContent = cfg.a; $('nb').textContent = cfg.b;
@@ -86,8 +96,8 @@ function join() {
   try { const s = JSON.parse(sessionStorage.getItem('river-live')); if (s && s.r === me) { mine = { ...mine, ...s, w: 0 }; view[me] = { x: mine.x, z: mine.z, h: mine.h, w: 0 }; } } catch {}
   world.yaw = mine.h;
   setInterval(() => { try { sessionStorage.setItem('river-live', JSON.stringify(mine)); } catch {} }, 700);
-  addEventListener('pointerdown', () => { sound.start(); navigator.wakeLock?.request('screen').catch(() => {}); }, { once: true });
-  net = connect(ROOM, hear);
+  navigator.wakeLock?.request('screen').catch(() => {});
+  world.snap = true;
 }
 async function invite() { // only he sees this button
   const url = location.href.split('#')[0];
@@ -238,11 +248,13 @@ let last = performance.now();
 function tick(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   step(dt, now); tell(now);
-  world.frame(dt, { me, ...view, stage: other ? boy().stage : 'walk', kissed: !!kissedAt, cheer, showA: me === 'a' || !!other, showB: me === 'b' || !!other });
+  // behind the start screen, show both of them by the river
+  if (!mine) world.frame(dt, { me: 'a', ...view, stage: 'talk', cheer: 0 });
+  else world.frame(dt, { me, ...view, stage: other ? boy().stage : 'walk', kissed: !!kissedAt, cheer, showA: me === 'a' || !!other, showB: me === 'b' || !!other });
   overlay(); requestAnimationFrame(tick);
 }
 addEventListener('resize', () => world.size());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
-join();
+choose();
 requestAnimationFrame(tick);
